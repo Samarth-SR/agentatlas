@@ -4,6 +4,7 @@ import { fromWire, toWire } from './names';
 
 export function geminiProvider(env: Record<string, string | undefined>): LLMProvider {
   const model = env.GEMINI_MODEL || 'gemini-2.5-flash';
+  const BACKUP = env.GEMINI_BACKUP_MODEL || 'gemini-3.5-flash-lite';
   const ai = new GoogleGenAI({ apiKey: env.GEMINI_API_KEY || env.GOOGLE_API_KEY });
   const sigs = new Map<string, string>(); // call id -> thoughtSignature (Gemini 3 requires echoing it)
   const apiIds = new Set<string>(); // only ids the API itself issued are echoed back
@@ -35,13 +36,22 @@ export function geminiProvider(env: Record<string, string | undefined>): LLMProv
       const ac = new AbortController();
       const t = setTimeout(() => ac.abort(), 30000);
       try {
-        const r = await ai.models.generateContent({
-          model, contents: contents(history),
+        const req = (m: string) => ai.models.generateContent({
+          model: m, contents: contents(history),
           config: {
             systemInstruction: system, abortSignal: ac.signal,
             ...(tools.length ? { tools: [{ functionDeclarations: tools.map((d) => ({ name: toWire(d.name), description: d.description, parametersJsonSchema: d.parameters })) }] } : {}),
           },
         });
+        // Free-tier Gemini often answers 503 "high demand": retry once, then a lighter sibling model.
+        const busy = (e: unknown) => /503|UNAVAILABLE|overloaded|high demand/i.test(String((e as Error)?.message ?? e));
+        let r;
+        try { r = await req(model); }
+        catch (e) {
+          if (!busy(e)) throw e;
+          await new Promise((ok) => setTimeout(ok, 1500));
+          try { r = await req(model); } catch (e2) { if (!busy(e2) || model === BACKUP) throw e2; r = await req(BACKUP); }
+        }
         const toolCalls: ToolCall[] = [];
         for (const p of r.candidates?.[0]?.content?.parts ?? []) {
           if (!p.functionCall) continue;
