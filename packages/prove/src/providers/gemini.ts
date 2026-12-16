@@ -34,12 +34,14 @@ export function geminiProvider(env: Record<string, string | undefined>): LLMProv
     info: { name: 'gemini', model, live: true },
     async step(system, history, tools: ToolDecl[]) {
       const ac = new AbortController();
-      const t = setTimeout(() => ac.abort(), 30000);
+      const t = setTimeout(() => ac.abort(), 45000); // covers one retry + backup model when Gemini is busy
       try {
         const req = (m: string) => ai.models.generateContent({
           model: m, contents: contents(history),
           config: {
             systemInstruction: system, abortSignal: ac.signal,
+            // the sandboxed agent doesn't need reasoning tokens; thinking makes 2.5-flash ~10x slower (15 s vs 1.5 s a turn)
+            ...(m.startsWith('gemini-2.5') ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
             ...(tools.length ? { tools: [{ functionDeclarations: tools.map((d) => ({ name: toWire(d.name), description: d.description, parametersJsonSchema: d.parameters })) }] } : {}),
           },
         });
