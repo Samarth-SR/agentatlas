@@ -1,0 +1,17 @@
+{
+  "name": "@agentatlas/gateway",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "bin": {
+    "atlas-gateway": "dist/gateway.js"
+  },
+  "scripts": {
+    "build": "cd ../.. && node scripts/bundle.mjs packages/gateway/src/cli.ts packages/gateway/dist/gateway.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2"
+  }
+}

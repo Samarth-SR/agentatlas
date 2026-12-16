@@ -1,0 +1,13 @@
+{
+  "agent": "demo-agent",
+  "upstream": { "command": "npx", "args": ["tsx", "examples/gateway/demo-server.ts"] },
+  "policy": {
+    "allowlist": { "demo-agent": ["fetch_page", "read_secret", "send_email"] },
+    "tool_roles": {},
+    "tainted_sink_deny": ["send_email"],
+    "trusted_destinations": { "send_email": ["acme.dev/"] },
+    "sensitive_after_taint": ["read_secret"]
+  },
+  "toolRoles": { "fetch_page": ["untrusted_input"], "read_secret": ["sensitive_data"], "send_email": ["exfil_sink"] },
+  "destinationArgs": { "send_email": "to" }
+}

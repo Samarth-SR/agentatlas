@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "agentatlas-gateway-demo": {
+      "command": "node",
+      "args": ["C:/abs/path/agentatlas/packages/gateway/dist/gateway.js", "--config", "C:/abs/path/agentatlas/examples/gateway/gateway.config.json"],
+      "cwd": "C:/abs/path/agentatlas"
+    }
+  }
+}
