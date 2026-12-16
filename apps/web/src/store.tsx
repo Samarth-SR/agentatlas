@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { api, type EvalResult, type Flow, type Health, type LegitResult, type PolicyResp, type Scan, type ScenarioSummary, type Trace } from './api';
+import { api, setOffline, type EvalResult, type Flow, type Health, type LegitResult, type PolicyResp, type Scan, type ScenarioSummary, type Trace } from './api';
 
 export interface Atlas {
   health: Health | null;
@@ -36,28 +36,32 @@ export function AtlasProvider({ children }: { children: ReactNode }) {
   const [scenarioId, setScenarioId] = useState('github-mcp-incident');
   const alive = useRef(true);
 
-  // Poll /healthz every 2 s until the engine answers (free-tier cold start), then load scan + eval.
+  // Find the engine. If it hasn't answered within 8 s (blocked network, cold start), switch to the built-in snapshot
+  // of real engine output so nothing stalls, and keep looking for the live engine in the background.
   useEffect(() => {
     alive.current = true;
     let t: ReturnType<typeof setTimeout>;
+    let live = false;
+    const loadAll = () => {
+      api.scan().then((s) => alive.current && setScan(s)).catch(() => {});
+      api.eval().then((e) => alive.current && setEval(e)).catch(() => {});
+    };
+    const goOffline = setTimeout(async () => {
+      if (live || !alive.current) return;
+      setOffline(true);
+      try { const h = await api.health(); if (alive.current && !live) { setHealth(h); loadAll(); } } catch { /* no snapshot either */ }
+      setOffline(false); // later calls still try the live engine first
+    }, 8000);
     const tick = async () => {
       try {
         const h = await api.health();
         if (!alive.current) return;
-        if (h?.ok) {
-          setHealth(h);
-          const load = async () => {
-            try { const s = await api.scan(); if (alive.current) setScan(s); } catch { if (alive.current) t = setTimeout(load, 3000); }
-          };
-          load();
-          api.eval().then((e) => alive.current && setEval(e)).catch(() => {});
-          return;
-        }
-      } catch { /* cold: keep polling */ }
-      if (alive.current) t = setTimeout(tick, 2000);
+        if (h?.ok) { live = true; clearTimeout(goOffline); setHealth(h); loadAll(); return; }
+      } catch { /* not reachable yet */ }
+      if (alive.current) t = setTimeout(tick, 3000);
     };
     tick();
-    return () => { alive.current = false; clearTimeout(t); };
+    return () => { alive.current = false; clearTimeout(t); clearTimeout(goOffline); };
   }, []);
 
   useEffect(() => {
@@ -94,4 +98,6 @@ export function AtlasProvider({ children }: { children: ReactNode }) {
 }
 
 export const Waking = ({ health }: { health: Health | null }) =>
-  health ? null : <span className="chip chip-grey waking" role="status">Waking the engine… (free-tier server cold start, ~30 s)</span>;
+  !health ? <span className="chip chip-grey waking" role="status">Connecting to the engine…</span>
+  : health.offline ? <span className="chip chip-grey" role="status" title="Your network could not reach the live engine, so this shows pre-computed output from the same engine (recorded real-LLM runs). Writing your own payload needs the live engine.">Offline snapshot of real engine runs</span>
+  : null;

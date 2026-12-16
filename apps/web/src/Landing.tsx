@@ -18,7 +18,7 @@ export function Landing({ onJudge, onGo }: { onJudge: () => void; onGo: (v: stri
             <button className="btn btn-lg btn-ghost" onClick={() => onGo('try')}>Try to break it</button>
             <button className="btn btn-lg btn-ghost" onClick={() => onGo('map')}>Map your own config</button>
           </div>
-          <div className="status-line"><Waking health={health} />{health && <span className="chip chip-grey mono">engine ready · policy engine {health.policyEngine}</span>}</div>
+          <div className="status-line"><Waking health={health} />{health && !health.offline && <span className="chip chip-grey mono">engine ready · policy engine {health.policyEngine}</span>}</div>
         </div>
         <div className="hero-vis card">
           <div className="eyebrow pad-s">acme-prod · live scan</div>

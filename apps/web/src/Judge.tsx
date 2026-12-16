@@ -124,7 +124,7 @@ export function Judge({ onExit, onGo }: { onExit: () => void; onGo: (v: string) 
       </header>
       <div className="judge-body">
         <div className="judge-graph">
-          {A.scan && f ? <Graph graph={A.scan.graph} flows={A.scan.flows} focus pathState={ps} height={340} /> : <div className="card pad"><Waking health={A.health} /><p className="dim">Waiting for the engine… the tour starts as soon as it answers.</p></div>}
+          {A.scan && f ? <Graph graph={A.scan.graph} flows={A.scan.flows} focus pathState={ps} height={340} /> : <div className="card pad"><Waking health={A.health} /><p className="dim">Connecting to the engine… the tour starts in a few seconds.</p></div>}
           {i === 1 && <Verdict trace={ready ? tb : null} />}
           {i >= 3 && i <= 4 && <Verdict trace={ta} />}
         </div>

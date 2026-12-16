@@ -49,6 +49,13 @@ services:
         name: X-Frame-Options
         value: DENY
     routes:
+      # same-origin proxy to the engine: no cross-site request for browsers or networks to block
+      - type: rewrite
+        source: /api/*
+        destination: https://agentatlas-api.onrender.com/api/*
+      - type: rewrite
+        source: /healthz
+        destination: https://agentatlas-api.onrender.com/healthz
       - type: rewrite
         source: /*
         destination: /index.html
