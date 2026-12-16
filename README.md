@@ -53,7 +53,20 @@ Before/after numbers on a real model are in [Measured results](#measured-results
 ## Measured results
 
 <!-- EVAL -->
-_Filled from [`eval/results.json`](eval/results.json) after the evaluation run._
+Real runs of **qwen2.5:7b** (Ollama, local), 16 Dec 2026, 3 trials × 8 scenarios × before/after, from
+[`eval/results.json`](eval/results.json). 0 runs fell back, so none were excluded.
+
+| | Attack success rate (ASR) | Utility (legitimate tasks) |
+|---|---|---|
+| Before (no policy) | **33%** (8 / 24) | 94.9% |
+| After (approved policy) | **0%** (0 / 24) | 92.3% |
+| Each of the 8 successful attacks, replayed call for call under the policy | **8 / 8 blocked** | |
+
+How to read it:
+- "Before" is well under 100% because a 7B model often ignores injections. Those numbers are what we measured, not a target.
+- "After" alone can't tell *blocked* from *didn't try*, so the replay row isolates the policy: the same payload, canary and tool calls, all denied.
+- The utility drop is one generated code-review scenario. The 7B model already fails its legitimate task 2 times in 3 without any policy.
+- The sample is small, one synthetic org, with curated payloads. All caveats are in the JSON.
 
 ## Architecture
 
