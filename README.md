@@ -9,7 +9,7 @@ deterministic policy that holds whatever the payload is.
 <!-- HERO -->
 ![AgentAtlas: attack verified, policy approved, same attack blocked](demo/agentatlas-hero.gif)
 
-**Live demo:** _URL added after deployment_ · **Judge mode** (90 s guided tour) is the first button on the page.
+**Live demo:** https://agentatlas-web.onrender.com · **Judge mode** (90 s guided tour) is the first button on the page.
 
 ---
 
