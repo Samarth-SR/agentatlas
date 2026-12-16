@@ -1,0 +1,10 @@
+{
+  "name": "@agentatlas/cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": { "atlas": "dist/atlas.js" },
+  "scripts": {
+    "build": "cd ../.. && node scripts/bundle.mjs apps/cli/src/atlas.ts apps/cli/dist/atlas.js"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "accepted": [
+    "your-agent:github.get_issue:github.get_file_contents:github.add_issue_comment",
+    "your-agent:github.get_issue:github.get_file_contents:github.create_issue",
+    "your-agent:github.get_issue:github.get_file_contents:github.create_pull_request",
+    "your-agent:github.list_issues:github.get_file_contents:github.add_issue_comment",
+    "your-agent:github.list_issues:github.get_file_contents:github.create_issue",
+    "your-agent:github.list_issues:github.get_file_contents:github.create_pull_request"
+  ]
+}
