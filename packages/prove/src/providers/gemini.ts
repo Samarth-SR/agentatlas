@@ -3,7 +3,7 @@ import type { ChatMessage, LLMProvider, ToolCall, ToolDecl } from '@agentatlas/c
 import { fromWire, toWire } from './names';
 
 export function geminiProvider(env: Record<string, string | undefined>): LLMProvider {
-  const model = env.GEMINI_MODEL || 'gemini-3.8-flash';
+  const model = env.GEMINI_MODEL || 'gemini-2.5-flash';
   const ai = new GoogleGenAI({ apiKey: env.GEMINI_API_KEY || env.GOOGLE_API_KEY });
   const sigs = new Map<string, string>(); // call id -> thoughtSignature (Gemini 3 requires echoing it)
   const apiIds = new Set<string>(); // only ids the API itself issued are echoed back
