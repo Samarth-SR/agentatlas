@@ -36,7 +36,7 @@ async function fetchJson(url: string, init: RequestInit | undefined, ms: number)
 
 async function findEngine(): Promise<Health> {
   const tries = ORIGINS.map(async (o) => {
-    const { res, data } = await fetchJson(o + '/healthz', undefined, 6000);
+    const { res, data } = await fetchJson(o + '/healthz', undefined, 25_000);
     if (!res.ok || !data?.ok) throw new Error('no engine at ' + (o || 'same origin'));
     return { o, data: data as Health };
   });
@@ -51,6 +51,8 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
     if (offline) return snapshotApi<T>(path);
     return (await findEngine()) as T;
   }
+  // Own payloads only exist live: give the engine one more chance (it may have been cold or slow on first load).
+  if (path === '/api/try' && origin === null) await findEngine().catch(() => {});
   if (offline || origin === null) return snapshotApi<T>(path, body);
   const init = body === undefined ? undefined : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) };
   let r;
