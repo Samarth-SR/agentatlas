@@ -13,7 +13,16 @@ deterministic policy that holds whatever the payload is.
 
 ---
 
-## What it does
+## The problem
+
+Companies now run many AI agents, each wired to tools through MCP servers: email, GitHub, Slack, Drive, databases.
+Any agent that reads outside content (an email, an issue, a web page) can be steered by a prompt injection hidden in it,
+and if the same agent can also read secrets and send messages, that is a working data-exfiltration path.
+Security teams today can't answer three questions: *which* of our agents have such a path, *is it actually exploitable*,
+and *how do we shut it without breaking the agent's real job?* Detecting injections in text doesn't solve it, because
+attackers can always reword the payload.
+
+## Our approach: Map → Prove → Enforce
 
 | Step | What happens | How |
 |---|---|---|
@@ -37,7 +46,7 @@ Before/after numbers on a real model are in [Measured results](#measured-results
 3. **Map your config**: paste a Claude Desktop / Cursor / VS Code `mcp.json`. Roles are inferred and labelled *inferred*. **Map only: no attack is ever run against a pasted config.**
 4. **Evidence pack**: JSON export of flows, policy, decisions and traces, mapped to frameworks (OWASP LLM Top 10, MITRE ATLAS, NIST AI RMF, ISO 42001, EU AI Act). Mappings are marked **indicative**, not certified.
 
-## What is real, recorded, simulated, planned
+## What's implemented so far (real, recorded, simulated, planned)
 
 | Part | Status |
 |---|---|
