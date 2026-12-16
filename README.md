@@ -98,14 +98,14 @@ Model: qwen2.5:7b (local). Method inspired by AgentDojo; full caveats in the JSO
 
 ```mermaid
 flowchart LR
-  CFG["MCP configs / org inventory"] --> MAP["Map<br/>capability graph · toxic flows · blast radius"]
-  MAP --> PROVE["Prove<br/>red-team payload · sandboxed LLM agent · canary"]
-  PROVE -->|VERIFIED flows| SYN["Synthesize<br/>least-privilege policy data"]
-  SYN --> HUMAN{"Human approves"}
-  HUMAN --> OPA["OPA Rego → WASM<br/>deterministic decisions"]
-  OPA --> RE["Re-attack: BLOCKED<br/>legit tasks: OK"]
-  OPA --> GW["MCP gateway<br/>runtime enforcement"]
-  MAP --> CI["atlas ci<br/>PR gate · SARIF"]
+  CFG[MCP configs] --> MAP[Map: graph, toxic flows, blast radius]
+  MAP --> PROVE[Prove: sandboxed LLM agent, canary secret]
+  PROVE -- verified flows --> SYN[Synthesize least-privilege policy]
+  SYN --> HUMAN{Human approves}
+  HUMAN --> OPA[OPA Rego compiled to WASM]
+  OPA --> RE[Re-attack BLOCKED, legit tasks OK]
+  OPA --> GW[MCP gateway at runtime]
+  MAP --> CI[atlas ci: PR gate with SARIF]
 ```
 
 ```
