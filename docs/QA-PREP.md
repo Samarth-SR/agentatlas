@@ -67,7 +67,7 @@ mcp-scan finds risky tools and flows; gateways enforce lists. AgentAtlas connect
 Persistent approvals and policy versioning; a hardened gateway with audit logs; more providers in the eval with larger samples; destination controls for fetch-like tools; connectors for agent platforms.
 
 **23. What did AI write, and what did you do?**
-Claude Code wrote much of the code under my direction; the README says so. I set the scope and design, decided the trade-offs in DECISIONS.md, and checked the results. *(Fill in your own specifics before presenting.)*
+Honestly, a lot of the code was written by Claude Code, and the README says that upfront. My part was the idea and the shape of it: the Map → Prove → Enforce loop, the deck and the research in Round 1, and the calls on what to build and what to cut, like keeping the Rego fixed and only generating data, or only scoring live runs in the eval. I also pushed on honesty, so recorded and simulated runs are labelled and the eval reports a 33% before-ASR instead of a nicer number. I've gone through the walkthrough and can explain any part of it.
 
 **24. What was the hardest part?**
 Making "after" honest. A live model that refuses to attack makes any policy look perfect. So we exclude fallbacks from the score and replay successful attacks call for call through the policy.
