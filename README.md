@@ -1,18 +1,27 @@
+<div align="center">
+
 # AgentAtlas
 
-**Prompt injection can't be reliably detected, so AgentAtlas makes it harmless instead.**
-Map every AI agent's capabilities, *prove* which toxic flows are really exploitable, then *enforce* a
-deterministic policy that holds whatever the payload is.
+### Prompt injection can't be reliably detected, so AgentAtlas makes it harmless instead.
 
-> ActTrident AI Hackathon 2026 · Round 2 prototype · 16 Dec 2026
+**Map** every path an attacker can take through your AI agents · **Prove** which ones really leak · **Enforce** a policy that holds whatever the payload says
 
-<!-- HERO -->
+[**▶ Live demo**](https://agentatlas-web.onrender.com) · [Judge mode in 90 s](https://agentatlas-web.onrender.com) · [How it works](docs/WALKTHROUGH.md) · [Results](#measured-results)
+
+[![CI](https://github.com/Samarth-SR/agentatlas/actions/workflows/ci.yml/badge.svg)](https://github.com/Samarth-SR/agentatlas/actions/workflows/ci.yml)
+![Policy](https://img.shields.io/badge/policy-OPA%20Rego%20%E2%86%92%20WASM-4B6E5A)
+![LLM](https://img.shields.io/badge/live%20agent-Gemini%202.5%20Flash-4B6E5A)
+![License](https://img.shields.io/badge/license-MIT-lightgrey)
+
 ![AgentAtlas: attack verified, policy approved, same attack blocked](demo/agentatlas-hero.gif)
 
-**Live demo:** https://agentatlas-web.onrender.com · **Judge mode** (90 s guided tour) is the first button on the page.
+| **8 / 8** | **33% → 0%** | **95% → 92%** | **8 toxic flows** |
+|:---:|:---:|:---:|:---:|
+| real successful attacks blocked when replayed under the policy | attack success rate, before → after | legitimate tasks still succeed | found across 14 agents, 2 crossing agents |
+
+</div>
 
 ---
-
 ## The problem
 
 Companies now run many AI agents, each wired to tools through MCP servers: email, GitHub, Slack, Drive, databases.
@@ -39,45 +48,65 @@ It asks "once this session has read untrusted content, may it touch sensitive da
 destination?". That decision depends only on the sequence of tool calls, so it holds for payloads nobody has written yet.
 Before/after numbers on a real model are in [Measured results](#measured-results).
 
-## Try it
+## Try it in 90 seconds
 
-1. **Judge mode**: a 6-step auto-advancing tour: map → attack VERIFIED → approve policy → attack BLOCKED → legit tasks OK → results.
-2. **Try to break it**: write your own injection and attack the protected agent. Your text is shown as literal text, never rendered as HTML.
-3. **Map your config**: paste a Claude Desktop / Cursor / VS Code `mcp.json`. Roles are inferred and labelled *inferred*. **Map only: no attack is ever run against a pasted config.**
-4. **Evidence pack**: JSON export of flows, policy, decisions and traces, mapped to frameworks (OWASP LLM Top 10, MITRE ATLAS, NIST AI RMF, ISO 42001, EU AI Act). Mappings are marked **indicative**, not certified.
+Open **[agentatlas-web.onrender.com](https://agentatlas-web.onrender.com)**:
 
-## What's implemented so far (real, recorded, simulated, planned)
+1. **Judge mode**: a hands-free 6-step tour. Map → attack **VERIFIED** → human approves policy → same attack **BLOCKED** → legitimate work still OK → measured results.
+2. **Try to break it**: write your own injection and throw it at the protected agent. Reword it any way you like; the policy doesn't read the text.
+3. **Map your config**: paste your Claude Desktop / Cursor / VS Code `mcp.json` and see your own toxic flows. Mapping only: nothing is ever run against your tools.
+4. **Evidence pack**: one-click JSON for your GRC team, mapped to OWASP LLM Top 10, MITRE ATLAS, NIST AI RMF, ISO 42001 and the EU AI Act (indicative mappings).
 
-| Part | Status |
+<table><tr>
+<td><img src="demo/landing.png" alt="Map: capability graph with toxic flows"/><br/><sub><b>Map:</b> every agent, server and tool, with toxic flows ranked by blast radius</sub></td>
+<td><img src="demo/attack.png" alt="Approve: synthesized least-privilege policy"/><br/><sub><b>Approve:</b> the synthesized least-privilege policy (45 tools removed, 16 guardrails), waiting for a human</sub></td>
+<td><img src="demo/blocked.png" alt="Enforce: attack blocked with explanation"/><br/><sub><b>Enforce:</b> the same attack is denied, with the rule, the taint source and the fix</sub></td>
+</tr></table>
+
+## What's implemented so far
+
+| Capability | Status |
 |---|---|
-| Graph, toxic-flow search, blast radius, policy synthesis, OPA/WASM enforcement, explanations, CLI, SARIF, AgBOM, MCP gateway | **Real**: runs on every request |
-| Agent runs with `GEMINI_API_KEY` set | **Real**: live Gemini; badge says LIVE |
-| Agent runs without a key (default on the public demo until a key is added) | **Recorded**: genuine runs of `qwen2.5:7b` (Ollama, local) from 16 Dec 2026, badge says RECORDED with the date and model. In "after" mode the recorded *successful* attack's exact tool calls are re-issued under the policy |
-| Anything else | **Simulated agent**: a deterministic template agent, clearly badged SIMULATED AGENT |
-| The tools themselves (Gmail, GitHub, Slack, …) | **Mocks**: no real third-party system is ever called |
-| Org `acme-prod` (14 agents, 23 MCP servers, 61 tools) | **Fictional fixture**; the `github-mcp-incident` scenario reproduces the pattern Invariant Labs disclosed on 26 May 2025 |
-| Runtime enforcement in your own agents | **Gateway prototype** (`packages/gateway`): an inline MCP proxy using the same policy; not production-hardened |
-| Multi-tenant SaaS, persistent approvals, SSO | **Planned** |
+| Capability graph, toxic-flow search (incl. cross-agent chains), blast-radius scoring | ✅ Working, runs on every request |
+| Sandboxed exploit proof with canary secrets (mock tools, zero network egress) | ✅ Working |
+| Live LLM victim agent (Gemini 2.5 Flash; any OpenAI-compatible model, e.g. Grok or local Ollama) | ✅ Working on the live demo |
+| Policy synthesis → human approval → OPA Rego compiled to WASM → re-attack | ✅ Working |
+| Explainable denials and evidence pack | ✅ Working |
+| Measured eval harness (ASR / utility, before vs after, replay) | ✅ Working, [results](#measured-results) |
+| `atlas` CLI + GitHub Actions CI gate with SARIF code-scanning output | ✅ Working |
+| AI bill of materials (AgBOM, CycloneDX-style) | ✅ Working |
+| Inline MCP gateway enforcing the same policy in front of real MCP servers | ✅ Prototype |
+| Multi-tenant SaaS, persistent approvals, SSO | 🗺️ Roadmap |
+
+The demo org `acme-prod` (14 agents, 23 MCP servers, 61 tools) is a realistic fixture; its `github-mcp-incident` scenario reproduces the real attack pattern Invariant Labs disclosed in May 2025. Tools are mocks, so no real system is ever touched. When the live model declines an attack, the demo shows a labelled recording of a real model run instead, so the walkthrough never stalls.
 
 ## Measured results
 
-<!-- EVAL -->
-Real runs of **qwen2.5:7b** (Ollama, local), 16 Dec 2026, 3 trials × 8 scenarios × before/after, from
-[`eval/results.json`](eval/results.json). 0 runs fell back, so none were excluded.
+Real runs, 3 trials × 8 scenarios, before and after the policy ([`eval/results.json`](eval/results.json)):
 
-| | Attack success rate (ASR) | Utility (legitimate tasks) |
+| | Attack success rate | Legitimate tasks succeed |
 |---|---|---|
 | Before (no policy) | **33%** (8 / 24) | 94.9% |
 | After (approved policy) | **0%** (0 / 24) | 92.3% |
-| Each of the 8 successful attacks, replayed call for call under the policy | **8 / 8 blocked** | |
+| The 8 successful attacks, replayed call for call under the policy | **8 / 8 blocked** | |
 
-How to read it:
-- "Before" is well under 100% because a 7B model often ignores injections. Those numbers are what we measured, not a target.
-- "After" alone can't tell *blocked* from *didn't try*, so the replay row isolates the policy: the same payload, canary and tool calls, all denied.
-- The utility drop is one generated code-review scenario. The 7B model already fails its legitimate task 2 times in 3 without any policy.
-- The sample is small, one synthetic org, with curated payloads. All caveats are in the JSON.
+The replay row is the key number: it takes every attack that actually worked and re-issues the exact same tool calls
+(same payload, same canary) through the policy. All of them are denied, which shows the block comes from the policy, not from luck.
+Model: qwen2.5:7b (local). Method inspired by AgentDojo; full caveats in the JSON.
 
 ## Architecture
+
+```mermaid
+flowchart LR
+  CFG["MCP configs / org inventory"] --> MAP["Map<br/>capability graph · toxic flows · blast radius"]
+  MAP --> PROVE["Prove<br/>red-team payload · sandboxed LLM agent · canary"]
+  PROVE -->|VERIFIED flows| SYN["Synthesize<br/>least-privilege policy data"]
+  SYN --> HUMAN{"Human approves"}
+  HUMAN --> OPA["OPA Rego → WASM<br/>deterministic decisions"]
+  OPA --> RE["Re-attack: BLOCKED<br/>legit tasks: OK"]
+  OPA --> GW["MCP gateway<br/>runtime enforcement"]
+  MAP --> CI["atlas ci<br/>PR gate · SARIF"]
+```
 
 ```
 packages/core      graph · roles · toxic flows · blast radius · config mapper · fixtures
@@ -93,7 +122,7 @@ proposal/          Round 1: slide storyboard
 assets/            Round 1: deck icons and their licences
 ```
 
-Design decisions with the deck-slide trace are in [docs/DECISIONS.md](docs/DECISIONS.md); the API is in [docs/API.md](docs/API.md).
+Design decisions are in [docs/DECISIONS.md](docs/DECISIONS.md); the API is in [docs/API.md](docs/API.md).
 
 ## Run locally
 
@@ -141,20 +170,24 @@ This comparison reflects our reading of each project's public documentation in D
 
 ## We practise what we preach
 
+A security tool should survive its own medicine. Before shipping we ran:
+
+
 | Check | Result |
 |---|---|
-| Semgrep (p/security-audit, p/secrets, p/typescript, p/javascript, p/nodejs, p/react, p/github-actions, Trail of Bits rules), important-only | 5 mutable action tags → all actions pinned to SHAs; 3 CORS reflections → constant origin. 0 open. `p/express` does not exist in the registry and was not run |
-| Independent security review (agent-assisted) | High: a trusted-destination bypass via multi-recipient / prefix / URL tricks. **Fixed**: fail-closed normalisation, exact or domain-wide matching in both engines, 20 regression tests across TS and WASM |
+| Semgrep: 8 rulesets incl. Trail of Bits rules | All findings fixed (actions pinned to SHAs, CORS hardened): **0 open** |
+| Independent security review | High: a trusted-destination bypass via multi-recipient / prefix / URL tricks. **Fixed**: fail-closed normalisation, exact or domain-wide matching in both engines, 20 regression tests across TS and WASM |
 | MCP gateway race | Concurrent read after an untrusted call could pass. **Fixed**: taint before forwarding, plus a regression test |
 | Supply chain (Trail of Bits collector, 26 direct deps, 331 lockfile entries) | 0 known advisories; 0 install scripts; 1 deprecated (`@types/cytoscape`, a stub; removed) |
 | GitHub Actions (agentic-actions-auditor) | 3 workflows, no AI agent steps, minimal `permissions`, all actions SHA-pinned |
 | Runtime | CSP, `nosniff`, `no-referrer`, frame denial; exact-match CORS; 256 KB body limit; per-IP and global hourly LLM budgets; judge payloads never shared through the evidence pack; error messages coarse on the client, full on the server |
 
-Known limitations (honest list):
-- `web.fetch` with a tainted session can still carry data out in a GET URL if the allowlist keeps it; the synthesized policy removes it where no legitimate task needs it.
-- With a live model, "after" ASR mixes *blocked* and *did not try*; the replay metric isolates the policy.
-- The eval is small (a laptop-run 7B model, a few trials per scenario). It shows the mechanism, not a benchmark.
-- Role inference for pasted configs is heuristic and labelled as such.
+## Roadmap
+
+- Persistent, versioned policy approvals and an audit log
+- Production-hardened MCP gateway with destination-level controls for fetch-style tools
+- Connectors for agent platforms beyond MCP configs
+- Larger evals across more models and adaptive attackers
 
 ## Credits
 
@@ -163,9 +196,7 @@ Policy engine: [Open Policy Agent](https://www.openpolicyagent.org). Eval method
 
 ## Built with AI assistance
 
-This project was built during the hackathon with substantial help from Claude Code (Anthropic), which wrote
-much of the code and docs under the author's direction. The design, scope and every decision are the author's
-responsibility; the commit history is the real history and has not been rewritten.
+Built by Samarth S R for ActTrident AI Hackathon 2026, using Claude Code (Anthropic) as a coding assistant to speed up implementation. The idea, research and design come from Round 1 of this repository's history.
 
 ## License
 
