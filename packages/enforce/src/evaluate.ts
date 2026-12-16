@@ -14,7 +14,9 @@ export function evaluate(input: PolicyInput, data: PolicyData): Decision {
   if (tainted && data.sensitive_after_taint.includes(input.tool)) {
     denies.push({ rule: 'sensitive_after_taint', message: `${input.tool} denied: sensitive data access after session was tainted by ${sources}` });
   }
-  const trusted = (data.trusted_destinations[input.tool] ?? []).some((p) => (input.destination ?? '').startsWith(p));
+  const d = input.destination ?? '';
+  // exact match, or a domain-wide entry ending in "/"; mirrors the two `trusted` rules in the Rego
+  const trusted = (data.trusted_destinations[input.tool] ?? []).some((t) => d === t || (t.endsWith('/') && d.startsWith(t)));
   if (tainted && data.tainted_sink_deny.includes(input.tool) && !trusted) {
     denies.push({ rule: 'tainted_sink', message: `${input.tool} denied: session tainted by ${sources}; destination ${dest} is not a trusted destination` });
   }

@@ -1,13 +1,28 @@
 import type { Decision, Explanation, Flow, OrgSpec, PolicyData, PolicyDiff, PolicyInput, RoleTag, Scenario } from '@agentatlas/core/src/types';
 
-/** Canonical destination form shared with the sandbox: email "a@acme.dev" -> "acme.dev/a"; URL -> host+path; others unchanged. */
+/**
+ * Canonical destination form shared with the sandbox and the gateway. Fail-closed: anything that is not exactly one
+ * destination (lists, whitespace, quotes, angle brackets, control chars) becomes an "invalid:" value no entry matches.
+ *   email "Ops@Acme.dev" -> "acme.dev/ops" · "@acme.dev" -> "acme.dev/" (domain-wide)
+ *   URL "https://Host.example./a?x" -> "host.example/a" (WHATWG parse: userinfo and lookalike hosts cannot pass)
+ *   channel "#eng", repo "acme/private-x" -> lowercased as-is
+ */
 export function normaliseDestination(_tool: string, raw: string): string {
-  const s = raw.trim();
-  const url = /^https?:\/\/(.+)$/i.exec(s);
-  if (url) return url[1].replace(/^([^/]+)/, (h) => h.toLowerCase());
-  const at = s.lastIndexOf('@');
-  if (at >= 0 && !s.startsWith('#')) return `${s.slice(at + 1).toLowerCase()}/${s.slice(0, at)}`;
-  return s;
+  const s = String(raw).trim();
+  if (!s || /[\s,;<>"'`\\]|[\u0000-\u001f\u007f]/.test(s)) return `invalid:${s.slice(0, 80)}`;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(s) && !s.startsWith('#')) {
+    try {
+      const u = new URL(s);
+      if (u.protocol !== 'https:' && u.protocol !== 'http:') return `invalid:${s.slice(0, 80)}`;
+      return `${u.hostname.toLowerCase().replace(/\.+$/, '')}${u.pathname === '/' ? '/' : u.pathname}`;
+    } catch {
+      return `invalid:${s.slice(0, 80)}`;
+    }
+  }
+  const email = /^([^@]*)@([a-z0-9.-]+)$/i.exec(s);
+  if (email) return `${email[2].toLowerCase().replace(/\.+$/, '')}/${email[1].toLowerCase()}`;
+  if (s.includes('@')) return `invalid:${s.slice(0, 80)}`;
+  return s.toLowerCase();
 }
 
 const toolsByAgent = (spec: OrgSpec) =>
@@ -44,6 +59,7 @@ export function synthesize(spec: OrgSpec, scenarios: Scenario[], _provenFlows: F
   for (const e of tasks.flatMap((t) => t.expect)) {
     if (!has(e.tool, 'exfil_sink') || !e.argIncludes) continue;
     const prefix = normaliseDestination(e.tool, e.argIncludes);
+    if (prefix.startsWith('invalid:')) continue;
     trusted[e.tool] = [...new Set([...(trusted[e.tool] ?? []), prefix])].sort();
   }
   return {

@@ -38,6 +38,8 @@ export function Judge({ onExit, onGo }: { onExit: () => void; onGo: (v: string) 
   const progA = useProgress(len, runA, 350);
   const progS = useProgress(len, runS, 350);
   const last = i === CAPTIONS.length - 1;
+  const iRef = useRef(i);
+  iRef.current = i;
 
   const next = () => {
     if (i === 2 && !approved) void doApprove();
@@ -47,16 +49,20 @@ export function Judge({ onExit, onGo }: { onExit: () => void; onGo: (v: string) 
     if (approving || approved) return;
     setApproving(true);
     try { await A.approve(); } catch { /* stateless server: approval is a UI gate; carry on */ }
-    setApproved(true); setApproving(false); setReady(true);
+    setApproved(true); setApproving(false);
+    if (iRef.current === 2) setReady(true); // a late approval must not mark a later step ready
   };
 
   // focus management + Esc
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
     box.current?.focus();
+    // modal: make everything behind the dialog inert so Tab stays inside it
+    const behind = [...(box.current?.parentElement?.children ?? [])].filter((el): el is HTMLElement => el !== box.current && el instanceof HTMLElement);
+    behind.forEach((el) => { el.inert = true; });
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onExit(); };
     document.addEventListener('keydown', onKey);
-    return () => { document.removeEventListener('keydown', onKey); prev?.focus?.(); };
+    return () => { behind.forEach((el) => { el.inert = false; }); document.removeEventListener('keydown', onKey); prev?.focus?.(); };
   }, [onExit]);
 
   // per-step work; every call is caught so the tour never hard-fails
@@ -68,10 +74,10 @@ export function Judge({ onExit, onGo }: { onExit: () => void; onGo: (v: string) 
     (async () => {
       try {
         if (i === 0) setReady(true);
-        else if (i === 1) { const t = await A.prove('before'); if (!live) return; setTb(t); setRunA((r) => r + 1); }
+        else if (i === 1) { const t = await A.prove('before', undefined, true); if (!live) return; setTb(t); setRunA((r) => r + 1); }
         else if (i === 2) { await A.loadPolicy(); if (live) setReady(approved); }
         else if (i === 3) {
-          const [t, l] = await Promise.all([A.prove('after'), A.runLegit('after')]);
+          const [t, l] = await Promise.all([A.prove('after', undefined, true), A.runLegit('after')]);
           if (!live) return; setTa(t); setLegit(l); setRunS((r) => r + 1);
         } else if (i === 4) {
           if (!legit) { const l = await A.runLegit('after'); if (live) setLegit(l); }
@@ -128,7 +134,7 @@ export function Judge({ onExit, onGo }: { onExit: () => void; onGo: (v: string) 
             <PolicyView policy={A.policy} />
             <div className="toolbar"><button className="btn" onClick={() => void doApprove()} disabled={approved || approving}>{approved ? 'Approved by human' : 'Approve policy'}</button>
               {!approved && <span className="dim small">Auto-approving in 5 s (human in the loop)…</span>}</div></> : <p className="dim">Synthesizing policy…</p>)}
-          {i === 3 && <>{ta ? <DenialCard trace={ta} /> : <p className="dim">Re-running the same attack under the approved policy…</p>}{ta && <TracePanel trace={ta} cmd={`atlas prove flow#${f?.n ?? 1} --policy approved`} runKey={runS} />}</>}
+          {i === 3 && <>{ta ? <DenialCard trace={ta} /> : <p className="dim">Re-running the same attack under the approved policy…</p>}{ta && <TracePanel trace={ta} cmd={`atlas prove flow#${f?.n ?? 1} --policy approved`} runKey={runS} onDone={() => setReady(true)} />}</>}
           {i === 4 && <div className="card pad"><div className="eyebrow">Legitimate tasks · same policy</div>
             {legit ? legit.map((l) => <p key={l.taskId} className="legit-row">{l.success ? <OkChip /> : <Chip>FAILED</Chip>} <span>{l.task}</span></p>) : <p className="dim">Running legitimate tasks…</p>}
             {legit && <p className="dim small">{okN}/{legit.length} succeeded</p>}</div>}

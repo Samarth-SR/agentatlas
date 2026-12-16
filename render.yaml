@@ -20,7 +20,7 @@ services:
       - key: XAI_API_KEY
         sync: false
       - key: RATE_LIMIT_PER_HOUR
-        value: "30"
+        value: "120"
       # Public URL of the static site below, e.g. https://agentatlas-web.onrender.com (exact-match CORS).
       - key: CORS_ORIGIN
         sync: false
@@ -35,6 +35,19 @@ services:
       # Public URL of agentatlas-api, e.g. https://agentatlas-api.onrender.com
       - key: VITE_API_URL
         sync: false
+    headers:
+      - path: /*
+        name: Content-Security-Policy
+        value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://*.onrender.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: no-referrer
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
     routes:
       - type: rewrite
         source: /*

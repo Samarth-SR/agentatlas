@@ -27,7 +27,7 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
 export const api = {
   health: () => call<Health>('/healthz'),
   scan: () => call<Scan>('/api/scan'),
-  prove: (scenarioId: string, mode: 'before' | 'after') => call<Trace>('/api/prove', { scenarioId, mode }),
+  prove: (scenarioId: string, mode: 'before' | 'after', demo = false) => call<Trace>('/api/prove', { scenarioId, mode, demo }),
   legit: (scenarioId: string, mode: 'before' | 'after') => call<{ results: LegitResult[] }>('/api/legit', { scenarioId, mode }),
   policy: () => call<PolicyResp>('/api/policy'),
   approve: () => call<{ approved: boolean; at: string }>('/api/approve', { approver: 'judge' }),

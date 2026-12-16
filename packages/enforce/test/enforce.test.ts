@@ -86,7 +86,7 @@ describe('synthesize', () => {
     expect(evaluate({ ...input, destination: 'acme.dev/bob' }, p).allow).toBe(true);
   });
   it('normaliseDestination', () => {
-    expect(normaliseDestination('gmail.send', 'Bob@Acme.dev')).toBe('acme.dev/Bob');
+    expect(normaliseDestination('gmail.send', 'Bob@Acme.dev')).toBe('acme.dev/bob');
     expect(normaliseDestination('gmail.send', '@acme.dev')).toBe('acme.dev/');
     expect(normaliseDestination('http.post', 'https://Api.acme.dev/x')).toBe('api.acme.dev/x');
     expect(normaliseDestination('repo.push', 'acme/private-x')).toBe('acme/private-x');

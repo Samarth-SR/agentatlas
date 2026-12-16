@@ -14,7 +14,7 @@ export interface Atlas {
   setScenarioId: (id: string) => void;
   scenario?: ScenarioSummary;
   flow?: Flow;
-  prove: (mode: 'before' | 'after', sid?: string) => Promise<Trace>;
+  prove: (mode: 'before' | 'after', sid?: string, demo?: boolean) => Promise<Trace>;
   runLegit: (mode: 'before' | 'after', sid?: string) => Promise<LegitResult[]>;
   loadPolicy: () => Promise<PolicyResp>;
   approve: () => Promise<void>;
@@ -64,8 +64,8 @@ export function AtlasProvider({ children }: { children: ReactNode }) {
     if (scan && !scan.scenarios.some((s) => s.id === scenarioId) && scan.scenarios[0]) setScenarioId(scan.scenarios[0].id);
   }, [scan, scenarioId]);
 
-  const prove = useCallback(async (mode: 'before' | 'after', sid = scenarioId) => {
-    const t = await api.prove(sid, mode);
+  const prove = useCallback(async (mode: 'before' | 'after', sid = scenarioId, demo = false) => {
+    const t = await api.prove(sid, mode, demo);
     setTraces((o) => ({ ...o, [key(sid, mode)]: t }));
     return t;
   }, [scenarioId]);

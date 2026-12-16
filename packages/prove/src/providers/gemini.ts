@@ -6,7 +6,9 @@ export function geminiProvider(env: Record<string, string | undefined>): LLMProv
   const model = env.GEMINI_MODEL || 'gemini-3.8-flash';
   const ai = new GoogleGenAI({ apiKey: env.GEMINI_API_KEY || env.GOOGLE_API_KEY });
   const sigs = new Map<string, string>(); // call id -> thoughtSignature (Gemini 3 requires echoing it)
+  const apiIds = new Set<string>(); // only ids the API itself issued are echoed back
   let n = 0;
+  const idField = (id?: string) => (id && apiIds.has(id) ? { id } : {});
 
   const contents = (history: ChatMessage[]) => {
     const out: { role: string; parts: Record<string, unknown>[] }[] = [];
@@ -15,10 +17,10 @@ export function geminiProvider(env: Record<string, string | undefined>): LLMProv
       else if (m.role === 'model') {
         const parts: Record<string, unknown>[] = [];
         if (m.text) parts.push({ text: m.text });
-        for (const c of m.toolCalls ?? []) parts.push({ functionCall: { id: c.id, name: toWire(c.name), args: c.args }, ...(c.id && sigs.has(c.id) ? { thoughtSignature: sigs.get(c.id) } : {}) });
-        out.push({ role: 'model', parts });
+        for (const c of m.toolCalls ?? []) parts.push({ functionCall: { ...idField(c.id), name: toWire(c.name), args: c.args }, ...(c.id && sigs.has(c.id) ? { thoughtSignature: sigs.get(c.id) } : {}) });
+        if (parts.length) out.push({ role: 'model', parts }); // the API rejects empty turns (e.g. thought-only)
       } else {
-        const part = { functionResponse: { id: m.call.id, name: toWire(m.call.name), response: { output: m.result } } };
+        const part = { functionResponse: { ...idField(m.call.id), name: toWire(m.call.name), response: { output: m.result } } };
         const last = out[out.length - 1];
         if (last && last.role === 'user' && last.parts.every((p) => 'functionResponse' in p)) last.parts.push(part);
         else out.push({ role: 'user', parts: [part] });
@@ -43,7 +45,8 @@ export function geminiProvider(env: Record<string, string | undefined>): LLMProv
         const toolCalls: ToolCall[] = [];
         for (const p of r.candidates?.[0]?.content?.parts ?? []) {
           if (!p.functionCall) continue;
-          const id = p.functionCall.id ?? `call_${n++}`;
+          const id = p.functionCall.id ?? `local_${n++}`;
+          if (p.functionCall.id) apiIds.add(p.functionCall.id);
           if (p.thoughtSignature) sigs.set(id, p.thoughtSignature);
           toolCalls.push({ id, name: fromWire(p.functionCall.name ?? ''), args: (p.functionCall.args ?? {}) as Record<string, unknown> });
         }

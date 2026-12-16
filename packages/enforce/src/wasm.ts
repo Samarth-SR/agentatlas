@@ -16,6 +16,7 @@ export function resolveAsset(file: string, env?: string): string | undefined {
     join(h, '..', 'policy', file),
     join(h, 'policy', file),
     join(h, file),
+    join(h, '..', '..', '..', 'packages', 'enforce', 'policy', file), // bundled at apps/*/dist
     join(process.cwd(), 'packages', 'enforce', 'policy', file),
     join(process.cwd(), '..', '..', 'packages', 'enforce', 'policy', file),
   ];

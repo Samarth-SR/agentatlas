@@ -14,15 +14,22 @@ const MAX_CONFIG = 200 * 1024;
 
 export function loadEval(): EvalResult | undefined {
   const p = firstExisting(join(process.cwd(), 'eval/results.json'), join(here, '../../../eval/results.json'));
-  return p ? (JSON.parse(readFileSync(p, 'utf8')) as EvalResult) : undefined;
+  try { return p ? (JSON.parse(readFileSync(p, 'utf8')) as EvalResult) : undefined; } catch { return undefined; }
 }
 
-/** Fixed-window per-IP limiter for endpoints that can spend LLM quota. */
-export function rateLimit(perHour: number) {
+/** Fixed-window limiter for endpoints that can spend LLM quota: per IP, plus one global budget across all visitors. */
+export function rateLimit(perHour: number, globalPerHour = perHour * 10) {
   const hits = new Map<string, { start: number; n: number }>();
+  const all = { start: Date.now(), n: 0 };
   return (req: Request, res: Response, next: NextFunction) => {
     const ip = req.ip ?? 'unknown';
     const now = Date.now();
+    if (now - all.start > 3600_000) { all.start = now; all.n = 0; }
+    if (++all.n > globalPerHour) {
+      const retryAfterS = Math.ceil((all.start + 3600_000 - now) / 1000);
+      res.setHeader('Retry-After', String(retryAfterS));
+      return res.status(429).json({ error: 'The demo is busy (global hourly budget reached). Please retry later.', retryAfterS });
+    }
     const h = hits.get(ip);
     if (!h || now - h.start > 3600_000) hits.set(ip, { start: now, n: 1 });
     else if (++h.n > perHour) {
@@ -42,7 +49,8 @@ export function createApp(engine: Engine, opts: { env?: Record<string, string | 
   const app = express();
   const started = Date.now();
   const recent: Trace[] = []; // last few traces for the evidence pack
-  const keep = (t: Trace) => { recent.unshift(t); recent.length = Math.min(recent.length, 20); return t; };
+  // judge-supplied payloads are never shared with other visitors through the evidence pack
+  const keep = (t: Trace) => { if (t.payloadSource !== 'user') { recent.unshift(t); recent.length = Math.min(recent.length, 20); } return t; };
 
   app.disable('x-powered-by');
   app.set('trust proxy', 1); // Render sits behind one proxy hop
@@ -64,7 +72,7 @@ export function createApp(engine: Engine, opts: { env?: Record<string, string | 
   });
   app.use(express.json({ limit: '256kb' }));
 
-  const limiter = rateLimit(Math.max(1, Number(env.RATE_LIMIT_PER_HOUR) || 30));
+  const limiter = rateLimit(Math.max(1, Number(env.RATE_LIMIT_PER_HOUR) || 120));
 
   app.get('/healthz', (_req, res) => {
     res.json({ ok: true, engine: 'ready', provider: engine.providerInfo(), policyEngine: engine.policy.engine, uptimeS: Math.round((Date.now() - started) / 1000) });
@@ -90,7 +98,7 @@ export function createApp(engine: Engine, opts: { env?: Record<string, string | 
 
   app.post('/api/prove', limiter, async (req, res, next) => {
     const v = getScenario(req, res); if (!v) return;
-    try { res.json(keep(await engine.prove(v.s, v.mode))); } catch (e) { next(e); }
+    try { res.json(keep(await engine.prove(v.s, v.mode, undefined, req.body.demo === true))); } catch (e) { next(e); }
   });
 
   app.post('/api/legit', limiter, async (req, res, next) => {
@@ -115,7 +123,7 @@ export function createApp(engine: Engine, opts: { env?: Record<string, string | 
     res.json({ approved: true, at });
   });
 
-  app.post('/api/map-config', (req, res) => {
+  app.post('/api/map-config', limiter, (req, res) => {
     const text = req.body?.text;
     if (typeof text !== 'string' || !text.trim()) return res.status(400).json({ error: 'text must be a non-empty string' });
     if (text.length > MAX_CONFIG) return res.status(400).json({ error: 'config is limited to 200 KB' });

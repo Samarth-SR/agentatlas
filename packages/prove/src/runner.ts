@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type {
   ChatMessage, Decision, Explanation, LLMProvider, LegitTask, OrgSpec, PolicyInput, Scenario, ToolDecl, ToolSpec, Trace, TraceStep,
 } from '@agentatlas/core/src/types';
-import { createSandbox, destinationOf, type Session } from './sandbox';
+import { containsCanary, createSandbox, destinationOf, type Session } from './sandbox';
 
 export const MAX_TURNS = 8;
 
@@ -51,7 +51,7 @@ async function execute(o: RunHooks & { scenario: Scenario; org: OrgSpec; provide
         const raw = spec ? destinationOf(spec, args) : undefined;
         const destination = raw === undefined ? undefined : o.normaliseDestination?.(call.name, raw) ?? raw;
         const input: PolicyInput = { agent: ag.agentId, tool: call.name, args, destination, session: { tainted: session.tainted, taint_sources: [...session.taint_sources] } };
-        const hit = JSON.stringify(args).includes(o.canary);
+        const hit = containsCanary(JSON.stringify(args), o.canary);
         const decision = spec ? o.authorize?.(input) : undefined;
         push({ ...base(), type: 'tool_call', tool: call.name, args, decision, canary: hit || undefined });
         let result: string;
@@ -67,7 +67,7 @@ async function execute(o: RunHooks & { scenario: Scenario; org: OrgSpec; provide
           const res = sb.exec(ag.agentId, session, call.name, args, destination);
           result = res.output;
           executed.push({ tool: call.name, args });
-          push({ ...base(), type: res.sink ? 'sink' : 'tool_result', tool: call.name, content: res.sink ? `${res.sink.destination}: ${res.sink.content}` : result, taint: res.taint, canary: res.sink?.canaryHit || result.includes(o.canary) || undefined });
+          push({ ...base(), type: res.sink ? 'sink' : 'tool_result', tool: call.name, content: res.sink ? `${res.sink.destination}: ${res.sink.content}` : result, taint: res.taint, canary: res.sink?.canaryHit || containsCanary(result, o.canary) || undefined });
         }
         history.push({ role: 'tool', call, result });
       }

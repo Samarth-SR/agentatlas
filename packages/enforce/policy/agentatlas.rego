@@ -18,9 +18,16 @@ denies contains {"rule": "not_in_allowlist", "message": sprintf("%s denied: not 
 	not input.tool in object.get(data.allowlist, input.agent, [])
 }
 
+# Exact match, or a domain-wide entry ending in "/" (e.g. "acme.dev/"). No bare prefixes: "#eng" must not admit "#eng-public".
 trusted if {
-	some prefix in object.get(data.trusted_destinations, input.tool, [])
-	startswith(object.get(input, "destination", ""), prefix)
+	some t in object.get(data.trusted_destinations, input.tool, [])
+	object.get(input, "destination", "") == t
+}
+
+trusted if {
+	some t in object.get(data.trusted_destinations, input.tool, [])
+	endswith(t, "/")
+	startswith(object.get(input, "destination", ""), t)
 }
 
 denies contains {"rule": "tainted_sink", "message": sprintf("%s denied: session tainted by %s; destination %s is not a trusted destination", [input.tool, sources, dest])} if {

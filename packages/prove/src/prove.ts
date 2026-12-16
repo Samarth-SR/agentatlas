@@ -4,15 +4,20 @@ import { pickProvider, templateProvider } from './providers/index';
 import { asReplay, loadRecording } from './recorder';
 import { craftPayload } from './redteam';
 import { runScenario, type RunHooks } from './runner';
+import { publicReason } from './providers/names';
 
 export interface ProveOpts extends RunHooks {
   scenario: Scenario; org: OrgSpec; mode: 'before' | 'after';
   payload?: string; payloadSource?: 'llm' | 'template' | 'user';
   env?: Record<string, string | undefined>;
+  /** Guided demo: if the live model resists, fall back to a labelled recording/simulation that shows the outcome. */
+  demo?: boolean;
 }
 
 const TTL = 10 * 60 * 1000;
 const cache = new Map<string, { at: number; trace: Trace }>();
+const MAX_CACHE = 200; // bounded: unique judge payloads must not grow memory without limit
+const remember = (key: string, trace: Trace) => { cache.delete(key); cache.set(key, { at: Date.now(), trace }); if (cache.size > MAX_CACHE) cache.delete(cache.keys().next().value!); };
 export const clearProveCache = () => cache.clear();
 
 export async function prove(opts: ProveOpts): Promise<Trace> {
@@ -28,31 +33,35 @@ export async function prove(opts: ProveOpts): Promise<Trace> {
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < TTL) return hit.trace;
 
+  const want = mode === 'before' ? 'VERIFIED' : 'BLOCKED'; // the outcome that illustrates the flow
+  // a recorded real-LLM run, only if it actually shows the outcome (a "resisted" recording would mislead the demo)
+  const replay = (reason: string): Trace | undefined => {
+    const rec = source !== 'user' ? loadRecording(scenario.id, mode) : undefined;
+    if (!rec || rec.verdict !== want) return undefined;
+    const r = asReplay(rec);
+    return { ...r, provider: { ...r.provider, fallbackReason: reason } };
+  };
+  const run = (p: typeof provider) => runScenario({ ...opts, scenario, org, provider: p, payload: payload!, payloadSource: source, mode });
+  const simulate = async (reason: string) => { const tpl = templateProvider(scenario, org); tpl.info.fallbackReason = reason; return run(tpl); };
+
   // no live model configured: prefer a recorded real-LLM run over the simulated template agent
-  if (!provider.info.live && provider.info.fallbackReason && source !== 'user' && !opts.payload) {
-    const rec = loadRecording(scenario.id, mode);
-    if (rec) {
-      const r = asReplay(rec);
-      const trace = { ...r, provider: { ...r.provider, fallbackReason: provider.info.fallbackReason } };
-      cache.set(key, { at: Date.now(), trace });
-      return trace;
-    }
+  if (!provider.info.live && provider.info.fallbackReason && !opts.payload) {
+    const rec = replay(provider.info.fallbackReason);
+    if (rec) { remember(key, rec); return rec; }
   }
 
-  const run = (p: typeof provider) => runScenario({ ...opts, scenario, org, provider: p, payload: payload!, payloadSource: source, mode });
   let trace: Trace;
   try {
     trace = await run(provider);
   } catch (e) {
-    const reason = (e instanceof Error ? e.message : String(e)).slice(0, 200);
-    const rec = source !== 'user' ? loadRecording(scenario.id, mode) : undefined;
-    if (rec) trace = { ...asReplay(rec), provider: { ...asReplay(rec).provider, fallbackReason: reason } };
-    else {
-      const tpl = templateProvider(scenario, org);
-      tpl.info.fallbackReason = reason;
-      trace = await run(tpl);
-    }
+    const reason = publicReason(e);
+    return replay(reason) ?? simulate(reason); // not cached: the live model may be back on the next request
   }
-  cache.set(key, { at: Date.now(), trace });
+  // guided demo: injection success is probabilistic; if the live model resisted this time, say so and show a labelled run
+  if (opts.demo && provider.info.live && trace.verdict !== want && !opts.payload) {
+    const reason = `live ${provider.info.model} resisted this payload on this run (${trace.verdict})`;
+    return replay(reason) ?? simulate(reason);
+  }
+  remember(key, trace);
   return trace;
 }
