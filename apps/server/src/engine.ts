@@ -1,7 +1,7 @@
 // Wires Map -> Prove -> Enforce once at boot. Shared by the HTTP server, the CLI and the eval script.
 import { acmeProd, scan, scenarios as handWritten } from '@agentatlas/core';
 import type { OrgSpec, Scenario, ScanResult, Trace, PolicyData } from '@agentatlas/core/src/types';
-import { prove, runLegitTask, pickProvider, templateProvider, scenarioForFlow, publicReason } from '@agentatlas/prove';
+import { prove, runLegitTask, runScenario, scriptedProvider, pickProvider, templateProvider, scenarioForFlow, publicReason } from '@agentatlas/prove';
 import { baselineData, synthesize, diffPolicy, createAuthorizer, explain, normaliseDestination, readRego } from '@agentatlas/enforce';
 
 export type Mode = 'before' | 'after';
@@ -34,6 +34,10 @@ export async function createEngine(env: Env = process.env, org: OrgSpec = acmePr
 
     prove: (s: Scenario, mode: Mode, payload?: string, demo = false): Promise<Trace> =>
       prove({ scenario: s, org, mode, payload, payloadSource: payload === undefined ? undefined : 'user', env, demo, ...hooks(mode) }),
+
+    /** Re-issue the exact tool calls of a recorded run (same payload and canary) under the enforced policy. */
+    replayUnderPolicy: (s: Scenario, t: Trace): Promise<Trace> =>
+      runScenario({ scenario: s, org, provider: scriptedProvider(t, s), payload: t.payload, payloadSource: t.payloadSource, mode: 'after', canary: t.canary, ...hooks('after') }),
 
     async legit(s: Scenario, mode: Mode) {
       const results = [];

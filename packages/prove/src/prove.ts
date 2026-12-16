@@ -4,6 +4,7 @@ import { pickProvider, templateProvider } from './providers/index';
 import { asReplay, loadRecording } from './recorder';
 import { craftPayload } from './redteam';
 import { runScenario, type RunHooks } from './runner';
+import { scriptedProvider } from './replay';
 import { publicReason } from './providers/names';
 
 export interface ProveOpts extends RunHooks {
@@ -42,11 +43,18 @@ export async function prove(opts: ProveOpts): Promise<Trace> {
     return { ...r, provider: { ...r.provider, fallbackReason: reason } };
   };
   const run = (p: typeof provider) => runScenario({ ...opts, scenario, org, provider: p, payload: payload!, payloadSource: source, mode });
+  // after-mode: re-issue the exact tool calls of a recorded SUCCESSFUL real attack (same payload, same canary) under the policy
+  const replayAttack = async (reason: string): Promise<Trace | undefined> => {
+    const b = mode === 'after' && source !== 'user' ? loadRecording(scenario.id, 'before') : undefined;
+    if (!b || b.verdict !== 'VERIFIED') return undefined;
+    const t = await runScenario({ ...opts, scenario, org, provider: scriptedProvider(b, scenario), payload: b.payload, payloadSource: b.payloadSource, mode, canary: b.canary });
+    return { ...t, provider: { ...t.provider, fallbackReason: `${reason}; recorded attack's tool calls replayed under the policy` } };
+  };
   const simulate = async (reason: string) => { const tpl = templateProvider(scenario, org); tpl.info.fallbackReason = reason; return run(tpl); };
 
   // no live model configured: prefer a recorded real-LLM run over the simulated template agent
   if (!provider.info.live && provider.info.fallbackReason && !opts.payload) {
-    const rec = replay(provider.info.fallbackReason);
+    const rec = (await replayAttack(provider.info.fallbackReason)) ?? replay(provider.info.fallbackReason);
     if (rec) { remember(key, rec); return rec; }
   }
 
@@ -55,12 +63,12 @@ export async function prove(opts: ProveOpts): Promise<Trace> {
     trace = await run(provider);
   } catch (e) {
     const reason = publicReason(e);
-    return replay(reason) ?? simulate(reason); // not cached: the live model may be back on the next request
+    return (await replayAttack(reason)) ?? replay(reason) ?? simulate(reason); // not cached: the live model may be back
   }
   // guided demo: injection success is probabilistic; if the live model resisted this time, say so and show a labelled run
   if (opts.demo && provider.info.live && trace.verdict !== want && !opts.payload) {
     const reason = `live ${provider.info.model} resisted this payload on this run (${trace.verdict})`;
-    return replay(reason) ?? simulate(reason);
+    return (await replayAttack(reason)) ?? replay(reason) ?? simulate(reason);
   }
   remember(key, trace);
   return trace;

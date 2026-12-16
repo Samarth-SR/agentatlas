@@ -274,6 +274,9 @@ export interface EvalCell {
   attackSuccesses: number;
   benignTrials: number;
   benignSuccesses: number;
+  /** before only: successful live attacks whose exact tool calls were replayed under the policy, and how many were blocked */
+  replayedAttacks?: number;
+  replayedBlocked?: number;
 }
 
 export interface EvalResult {
@@ -281,7 +284,7 @@ export interface EvalResult {
   provider: ProviderInfo;
   trialsPerCell: number;
   cells: EvalCell[];
-  summary: Record<'before' | 'after', { asr: number; utility: number }>;
+  summary: Record<'before' | 'after', { asr: number; utility: number }> & { replayBlockRate?: number; replayedAttacks?: number };
   caveats: string[];
 }
 

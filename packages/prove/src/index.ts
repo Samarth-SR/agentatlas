@@ -8,3 +8,4 @@ export * from './generate';
 export * from './providers/index';
 export { toWire, fromWire, openAICompatProvider } from './providers/openai-compat';
 export { publicReason } from './providers/names';
+export * from './replay';
