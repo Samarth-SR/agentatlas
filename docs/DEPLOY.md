@@ -2,13 +2,8 @@
 
 Everything else is built, tested and committed. These steps need your sign-in.
 
-## 1. Git identity (before the first push)
-Commits so far use a local placeholder email. Set your real identity for future commits:
-```bash
-git config user.name  "<your name or GitHub handle>"
-git config user.email "<your GitHub noreply email>"
-```
-Correcting the email on the existing commits is optional and rewrites their hashes. Only do it before the first push (`git rebase --root --exec 'git commit --amend --no-edit --reset-author'`); dates and messages are unchanged.
+## 1. Git identity
+Done: commits are authored as Samarth-SR (dates and messages unchanged). A local tag `backup/pre-identity-fix` keeps the original; delete it with `git tag -d backup/pre-identity-fix` once pushed.
 
 ## 2. GitHub
 ```bash
@@ -16,7 +11,7 @@ gh auth login
 gh repo create agentatlas --public --source . --remote origin
 git push -u origin main
 ```
-Then replace the placeholder `https://github.com/agentatlas/agentatlas` in `apps/cli/src/lib.ts` (SARIF `informationUri`) with your repo URL, and commit.
+The SARIF `informationUri` already points to https://github.com/Samarth-SR/agentatlas.
 
 ## 3. Render (free plan)
 1. Render dashboard → **New → Blueprint** → pick the repo. `render.yaml` creates `agentatlas-api` and `agentatlas-web`.

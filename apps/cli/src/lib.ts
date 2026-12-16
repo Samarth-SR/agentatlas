@@ -19,7 +19,7 @@ export function toSarif(flows: Flow[], artifactUri: string) {
       tool: {
         driver: {
           name: 'AgentAtlas',
-          informationUri: 'https://github.com/agentatlas/agentatlas',
+          informationUri: 'https://github.com/Samarth-SR/agentatlas',
           version: '0.1.0',
           rules: [{
             id: SARIF_RULE,
