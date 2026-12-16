@@ -22,9 +22,11 @@
     "policy:build": "node packages/enforce/scripts/build-policy.mjs",
     "eval": "tsx eval/run-eval.ts",
     "record": "tsx eval/run-eval.ts --trials 1 --record --out eval/record-pass.json",
-    "atlas": "node apps/cli/dist/atlas.js"
+    "atlas": "node apps/cli/dist/atlas.js",
+    "e2e": "npm run build && playwright test"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@types/node": "^26.6.12",
     "esbuild": "^0.28.2",
     "tsx": "^4.23.16",

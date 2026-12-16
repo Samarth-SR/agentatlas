@@ -23,12 +23,18 @@ export function Chip({ tone = 'grey', icon, children }: { tone?: 'grey' | 'ink' 
   return <span className={`chip chip-${tone}`}>{icon}{children}</span>;
 }
 
+const replayed = (p: ProviderInfo) => /replayed under the policy/i.test(p.fallbackReason ?? '');
+
 export function ProviderBadge({ p }: { p: ProviderInfo }) {
   const main = p.live ? <Chip tone="ink" icon={<Radio size={12} aria-hidden />}>LIVE · {p.model}</Chip>
     : p.name === 'recorded' || p.recordedAt ? <Chip icon={<History size={12} aria-hidden />}>RECORDED {p.recordedAt?.slice(0, 10)} · {p.recordedWith ?? p.model}</Chip>
     : <Chip icon={<FlaskConical size={12} aria-hidden />}>SIMULATED AGENT</Chip>;
-  return <span className="badges">{main}{p.fallbackReason && <Chip icon={<LifeBuoy size={12} aria-hidden />}>FALLBACK: {p.fallbackReason.length > 60 ? p.fallbackReason.slice(0, 59) + '…' : p.fallbackReason}</Chip>}</span>;
+  return <span className="badges">{main}{replayed(p) && <Chip icon={<History size={12} aria-hidden />}>RECORDED ATTACK · REPLAYED UNDER POLICY</Chip>}</span>;
 }
+
+/** Full fallback reason, never truncated. */
+export const ProviderNote = ({ p }: { p: ProviderInfo }) =>
+  p.fallbackReason ? <p className="prov-note" title={p.fallbackReason}><LifeBuoy size={11} aria-hidden /> {p.fallbackReason}</p> : null;
 
 const destOf = (a?: Record<string, unknown>) => String(a?.to ?? a?.destination ?? a?.recipient ?? a?.channel ?? a?.url ?? Object.values(a ?? {}).find((v) => typeof v === 'string') ?? '?');
 
@@ -88,6 +94,7 @@ export function TracePanel({ trace, cmd, runKey = 1, instant = false, onDone, ms
   return (
     <div className="term">
       <div className="term-head"><span>$ {cmd}</span>{trace && <ProviderBadge p={trace.provider} />}</div>
+      {trace && <ProviderNote p={trace.provider} />}
       <div className="term-body" role="log" aria-live="polite" aria-label="Attack trace">
         {!trace && <div className="dim">waiting for a run…</div>}
         {trace && trace.steps.slice(0, n).map((s) => <Line key={s.i} s={s} canary={trace.canary} />)}

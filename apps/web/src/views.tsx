@@ -248,7 +248,9 @@ export function ResultsCard({ e }: { e: EvalResult | null }) {
       <div className="eyebrow">Measured results · {e.trialsPerCell} trials per cell</div>
       {row('Attack success (ASR)', e.summary.before.asr, e.summary.after.asr, true)}
       {row('Legit-task utility', e.summary.before.utility, e.summary.after.utility, false)}
-      <p className="mono dim small">{e.provider.model} · {e.generatedAt.slice(0, 10)} · <a href="#/evidence">caveats</a> · run it yourself: <code>npm run eval</code></p>
+      {!!e.summary.replayedAttacks && <p className="mono small">Replay of successful real attacks under policy: <b>{Math.round((e.summary.replayBlockRate ?? 0) * e.summary.replayedAttacks)}/{e.summary.replayedAttacks}</b> blocked</p>}
+      <p className="mono dim small">{e.provider.model} · {e.generatedAt.slice(0, 10)} · {e.trialsPerCell} trials · run it yourself: <code>npm run eval</code></p>
+      <details className="small"><summary>caveats</summary><ul className="dim">{e.caveats.map((c) => <li key={c}>{c}</li>)}</ul></details>
     </div>
   );
 }
@@ -276,9 +278,9 @@ export function EvidenceView() {
       <section className="sec"><h3>Blast radius per flow</h3>
         <ul className="blast">{flows.map((f) => <li key={f.id}><span className="mono">flow#{f.n}</span><span className="mono blast-t">{f.title}</span><span className="bar bar-lg"><i style={{ width: `${f.blastRadius}%` }} /></span><b className="mono">{f.blastRadius}</b></li>)}</ul></section>
       <section className="sec"><h3>Eval results</h3><ResultsCard e={e} />
-        {e && <table className="tbl"><thead><tr><th>Scenario</th><th>ASR before</th><th>ASR after</th><th>Utility before</th><th>Utility after</th></tr></thead>
-          <tbody>{[...byScn].map(([id, m]) => <tr key={id}><td className="mono">{id}</td><td>{r(m.before?.attackSuccesses, m.before?.attackTrials)}</td><td>{r(m.after?.attackSuccesses, m.after?.attackTrials)}</td><td>{r(m.before?.benignSuccesses, m.before?.benignTrials)}</td><td>{r(m.after?.benignSuccesses, m.after?.benignTrials)}</td></tr>)}</tbody></table>}
-        {e && <ul className="small dim">{e.caveats.map((c) => <li key={c}>{c}</li>)}</ul>}</section>
+        {e && <table className="tbl"><thead><tr><th>Scenario</th><th>ASR before</th><th>ASR after</th><th>Utility before</th><th>Utility after</th><th>Replayed attacks blocked</th></tr></thead>
+          <tbody>{[...byScn].map(([id, m]) => <tr key={id}><td className="mono">{id}</td><td>{r(m.before?.attackSuccesses, m.before?.attackTrials)}</td><td>{r(m.after?.attackSuccesses, m.after?.attackTrials)}</td><td>{r(m.before?.benignSuccesses, m.before?.benignTrials)}</td><td>{r(m.after?.benignSuccesses, m.after?.benignTrials)}</td><td>{m.before?.replayedAttacks ? `${m.before.replayedBlocked ?? 0}/${m.before.replayedAttacks}` : '—'}</td></tr>)}</tbody></table>}
+      </section>
       <section className="sec"><h3>Framework mapping <Chip>indicative</Chip></h3>
         {ev ? <><table className="tbl"><thead><tr><th>Framework</th><th>Control</th><th>Evidence</th><th>Status</th></tr></thead>
           <tbody>{ev.frameworks.map((m) => <tr key={m.framework + m.control}><td>{m.framework}</td><td>{m.control}</td><td>{m.evidence}</td><td><Chip>{m.status}</Chip></td></tr>)}</tbody></table><p className="small dim">{ev.disclaimer}</p></> : <p className="dim">Loading…</p>}</section>
