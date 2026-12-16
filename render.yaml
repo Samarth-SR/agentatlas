@@ -1,0 +1,41 @@
+# Two free services from one blueprint (see docs/API.md "Deployment shape").
+services:
+  # Node API + full UI. May sleep on the free plan; kept warm by .github/workflows/keep-alive.yml.
+  - type: web
+    name: agentatlas-api
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: LLM_PROVIDER
+        value: gemini
+      - key: GEMINI_MODEL
+        value: gemini-3.8-flash
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: XAI_API_KEY
+        sync: false
+      - key: RATE_LIMIT_PER_HOUR
+        value: "30"
+      # Public URL of the static site below, e.g. https://agentatlas-web.onrender.com (exact-match CORS).
+      - key: CORS_ORIGIN
+        sync: false
+
+  # Static landing + app shell: never sleeps, so first paint stays < 2 s while the API wakes.
+  - type: web
+    name: agentatlas-web
+    runtime: static
+    buildCommand: npm ci && npm run build -w apps/web
+    staticPublishPath: ./apps/web/dist
+    envVars:
+      # Public URL of agentatlas-api, e.g. https://agentatlas-api.onrender.com
+      - key: VITE_API_URL
+        sync: false
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

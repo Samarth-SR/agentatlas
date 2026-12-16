@@ -1,0 +1,34 @@
+{
+  "name": "agentatlas",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Map every attack path through your AI agents, prove it with a canary, then close it with an enforced least-privilege policy.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "npm run build -w apps/web && npm run build -w apps/server && npm run build -w apps/cli",
+    "start": "node apps/server/dist/server.js",
+    "dev": "npm run dev -w apps/server",
+    "dev:web": "npm run dev -w apps/web",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "policy:build": "node packages/enforce/scripts/build-policy.mjs",
+    "eval": "tsx eval/run-eval.ts",
+    "record": "tsx eval/run-eval.ts --trials 1 --record --out eval/record-pass.json",
+    "atlas": "node apps/cli/dist/atlas.js"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
