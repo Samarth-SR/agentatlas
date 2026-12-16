@@ -62,7 +62,7 @@ export function createApp(engine: Engine, opts: { env?: Record<string, string | 
       "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
     const origin = req.headers.origin;
     if (origin && env.CORS_ORIGIN && origin === env.CORS_ORIGIN) { // exact match only, never '*'
-      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Access-Control-Allow-Origin', env.CORS_ORIGIN);
       res.setHeader('Vary', 'Origin');
       res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
