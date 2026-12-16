@@ -10,3 +10,5 @@ playwright-report/
 /tools/
 test-results/
 playwright-report/
+proposal/render/
+~$*

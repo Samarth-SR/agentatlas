@@ -79,6 +79,9 @@ apps/server        Express 5 API (+ serves the built UI)
 apps/web           React + Vite + Cytoscape UI
 apps/cli           `atlas` CLI: scan · prove · enforce · ci (SARIF gate) · agbom
 eval/              AgentDojo-style ASR / utility harness
+research/          Round 1: verified sources for every stat in the deck
+proposal/          Round 1: slide storyboard
+assets/            Round 1: deck icons and their licences
 ```
 
 Design decisions with the deck-slide trace are in [docs/DECISIONS.md](docs/DECISIONS.md); the API is in [docs/API.md](docs/API.md).
