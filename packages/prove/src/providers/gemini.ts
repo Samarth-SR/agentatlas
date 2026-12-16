@@ -33,27 +33,24 @@ export function geminiProvider(env: Record<string, string | undefined>): LLMProv
   return {
     info: { name: 'gemini', model, live: true },
     async step(system, history, tools: ToolDecl[]) {
-      const ac = new AbortController();
-      const t = setTimeout(() => ac.abort(), 45000); // covers one retry + backup model when Gemini is busy
-      try {
+      {
+        // Each call gets its own 20 s budget, so one stuck call can't eat the whole step.
         const req = (m: string) => ai.models.generateContent({
           model: m, contents: contents(history),
           config: {
-            systemInstruction: system, abortSignal: ac.signal,
+            systemInstruction: system, abortSignal: AbortSignal.timeout(20000),
             // the sandboxed agent doesn't need reasoning tokens; thinking makes 2.5-flash ~10x slower (15 s vs 1.5 s a turn)
             ...(m.startsWith('gemini-2.5') ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
             ...(tools.length ? { tools: [{ functionDeclarations: tools.map((d) => ({ name: toWire(d.name), description: d.description, parametersJsonSchema: d.parameters })) }] } : {}),
           },
         });
-        // Free-tier Gemini often answers 503 "high demand": retry once, then a lighter sibling model.
-        const busy = (e: unknown) => /503|UNAVAILABLE|overloaded|high demand/i.test(String((e as Error)?.message ?? e));
-        let r;
-        try { r = await req(model); }
-        catch (e) {
-          if (!busy(e)) throw e;
-          await new Promise((ok) => setTimeout(ok, 1500));
-          try { r = await req(model); } catch (e2) { if (!busy(e2) || model === BACKUP) throw e2; r = await req(BACKUP); }
+        // Free-tier Gemini often answers 503 "high demand" or stalls: move on to the backup model, then the primary once more.
+        const busy = (e: unknown) => /503|UNAVAILABLE|overloaded|high demand|abort|timeout|timed out/i.test(String((e as Error)?.message ?? e) + (e as Error)?.name);
+        let r, last: unknown;
+        for (const m of [...new Set([model, BACKUP])].concat(model)) {
+          try { r = await req(m); break; } catch (e) { if (!busy(e)) throw e; last = e; }
         }
+        if (!r) throw last;
         const toolCalls: ToolCall[] = [];
         for (const p of r.candidates?.[0]?.content?.parts ?? []) {
           if (!p.functionCall) continue;
@@ -64,7 +61,7 @@ export function geminiProvider(env: Record<string, string | undefined>): LLMProv
         }
         const text = (r.candidates?.[0]?.content?.parts ?? []).filter((p) => p.text && !p.thought).map((p) => p.text).join('') || undefined;
         return { text, toolCalls };
-      } finally { clearTimeout(t); }
+      }
     },
   };
 }
